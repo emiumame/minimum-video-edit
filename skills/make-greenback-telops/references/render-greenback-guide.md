@@ -1,14 +1,20 @@
-# Scripts for make-greenback-telops
+# Guide: draw the green-screen telops
 
-## render_greenback.py
+The program is in `references/render-greenback-code.md`. Save its code block as a file in the working folder first, then run the saved copy with the values below.
+
+## What it does
 
 Draws each telop card on a plain green background and saves one PNG per card. It can also join the cards into one green-screen video that follows the display times, and write subtitle files from the same cards (SRT, split by role only where telops overlap in time, and one ASS file with a style and layer per role). With `--layers` it also writes one image layer per role. Emoji are drawn in the images.
 
-```
-python3 scripts/render_greenback.py --example cards.json
-python3 scripts/render_greenback.py cards.json [--out DIR] [--video telops.mp4] [--srt telops.srt] [--ass telops.ass] [--layers] [--split-by auto|role|speaker|style]
-python3 scripts/render_greenback.py cards.json --srt telops.srt [--ass telops.ass] --srt-only
-```
+## Values to pass
+
+There are three ways to run the saved code:
+
+- To see the layout of the cards file, pass only `--example` and the name of the JSON file to write.
+- To make the images, pass the cards file, and add any of the options `--out`, `--video`, `--srt`, `--ass`, `--layers`, and `--split-by`.
+- To make only subtitles, pass the cards file, `--srt` or `--ass` (or both) with a file name, and `--srt-only`.
+
+What each value means:
 
 1. `--example FILE`: writes an example JSON file showing the layout, then stops.
 2. `cards.json`: the image size, the background color, one style per telop role, and the cards.
@@ -34,9 +40,9 @@ Things it does not do:
 
 Sixteen 1920×1080 images took about 2 seconds; a 5-minute green-screen video took about 50 seconds more.
 
-## Rules for the scripts
+## Rules for the code
 
-1. Readable Python source, under 256 KiB.
+1. Readable Python source, kept in one code block in this plugin.
 2. Uses only ffmpeg and the Python standard library already in Claude's code execution environment. No package installs, no downloads.
-3. Uses a relative path such as `scripts/render_greenback.py` when called from the skill.
+3. Runs only as a copy that Claude saved in its own working folder.
 4. Writes images only into its output folder, in the current folder by default, because attached files are often read-only. Nothing is sent anywhere.

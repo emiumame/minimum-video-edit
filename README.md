@@ -18,7 +18,8 @@ It works with scripts in any language. Claude splits the text where a reader of 
 
 ## What it runs and sends
 
-- The skills run small Python scripts with ffmpeg inside Claude's own code execution environment, only on the files you attach in the chat.
+- The plugin contains no script files. It does contain the full source of two small Python programs, as readable code blocks in Markdown: `skills/learn-video-format/references/find-scenes-code.md` and `skills/make-greenback-telops/references/render-greenback-code.md`.
+- When you use a skill, Claude saves that code to a file in its own working folder and runs it there with Python and ffmpeg, inside Claude's code execution environment, only on the files you attach in the chat and the telops made from your script.
 - The plugin does not send your videos, scripts, or any other data to any outside server, and it does not download anything.
 - No account, API key, or sign-in is needed.
 

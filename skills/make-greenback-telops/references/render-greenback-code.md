@@ -1,14 +1,22 @@
-#!/usr/bin/env python3
+# Code: draw the green-screen telops
+
+Draws the telop cards as green-screen images, and writes the video and subtitle files. This file holds the complete Python source, in one code block. The plugin has no script files: when the skill needs this program, Claude saves the code below to a file in its own working folder and runs that saved copy.
+
+1. Save everything inside the code block, unchanged, as `render_greenback.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 967 lines.
+2. Run the saved copy with Python 3 and the values described in `references/render-greenback-guide.md`.
+3. Save it once per chat and use the same copy again after that.
+
+The code uses only the Python standard library and ffmpeg. It downloads nothing and sends nothing anywhere.
+
+```python
 """Export telop cards as green-screen images (one PNG per card) and/or an SRT file.
 
 Part of the Minimum Video Edit plugin (skill: make-greenback-telops).
 
 Input is a JSON file with the image size, one style per telop role, and the
-cards. Write it with --example to see the layout:
-
-  python3 scripts/render_greenback.py --example cards.json
-  python3 scripts/render_greenback.py cards.json [--out DIR] [--video telops.mp4] [--srt telops.srt] [--ass telops.ass] [--layers] [--split-by auto|role|speaker|style]
-  python3 scripts/render_greenback.py cards.json --srt telops.srt [--ass telops.ass] --srt-only
+cards. The --example option writes a sample of it that shows the layout. The
+other options are --out, --video, --srt, --ass, --layers, --split-by and
+--srt-only; each is explained in the help text of the parser below.
 
 For each card it draws the text with ffmpeg on a plain green background and
 saves card_001.png, card_002.png, ... plus cards.csv (number, role, times,
@@ -968,3 +976,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+```

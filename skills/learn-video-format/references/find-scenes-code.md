@@ -1,4 +1,14 @@
-#!/usr/bin/env python3
+# Code: find the scenes in a video
+
+Finds the scene changes in one video and saves a small picture of each. This file holds the complete Python source, in one code block. The plugin has no script files: when the skill needs this program, Claude saves the code below to a file in its own working folder and runs that saved copy.
+
+1. Save everything inside the code block, unchanged, as `find_scenes.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 223 lines.
+2. Run the saved copy with Python 3 and the values described in `references/find-scenes-guide.md`.
+3. Save it once per chat and use the same copy again after that.
+
+The code uses only the Python standard library and ffmpeg. It downloads nothing and sends nothing anywhere.
+
+```python
 """Find scene changes in a video and save a small picture of each.
 
 Part of the Minimum Video Edit plugin (skill: learn-video-format).
@@ -13,12 +23,8 @@ What it does:
 It uses only the Python standard library and ffmpeg. It reads only the video
 you name, writes only into the output folder, and sends nothing anywhere.
 
-Usage:
-  python3 scripts/find_scenes.py VIDEO [--out DIR] [--threshold 0.3]
-                                       [--every 30] [--min-gap 2] [--width 320]
-
-Example:
-  python3 scripts/find_scenes.py past_video_01.mp4 --every 20
+Pass it the video file. The options are --out, --threshold, --every, --min-gap
+and --width; each is explained in the help text of the parser below.
 """
 
 import argparse
@@ -226,3 +232,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+```
