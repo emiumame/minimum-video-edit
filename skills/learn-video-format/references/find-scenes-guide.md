@@ -19,8 +19,8 @@ Pass the video file, and add an option only when its default does not fit the vi
 
 It writes into the output folder:
 
-1. `pictures/`: one JPEG per moment, named with its number, time, and kind (`start`, `cut`, or `interval`).
-2. `sheet_01.jpg`, `sheet_02.jpg`, …: contact sheets with up to 20 pictures each, in time order, left to right and top to bottom. Look at these first.
+1. `pictures/`: one small picture per moment, named with its number, time, and kind (`start`, `cut`, or `interval`).
+2. Numbered contact sheets (sheet 1, sheet 2, and so on): overview images with up to 20 pictures each, in time order, left to right and top to bottom. Look at these first.
 3. `scenes.csv` and `scenes.json`: the list of moments with their times and scene-change scores.
 
 It also prints the list. A 13-minute, 400 MB video took about one minute.

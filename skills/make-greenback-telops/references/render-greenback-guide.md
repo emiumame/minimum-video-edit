@@ -4,7 +4,7 @@ The program is in `references/render-greenback-code.md`. Save its code block as 
 
 ## What it does
 
-Draws each telop card on a plain green background and saves one PNG per card. It can also join the cards into one green-screen video that follows the display times, and write subtitle files from the same cards (SRT, split by role only where telops overlap in time, and one ASS file with a style and layer per role). With `--layers` it also writes one image layer per role. Emoji are drawn in the images.
+Draws each telop card on a plain green background and saves one image per card. It can also join the cards into one green-screen video that follows the display times, and write subtitle files from the same cards (SRT, split by role only where telops overlap in time, and one ASS file with a style and layer per role). With `--layers` it also writes one image layer per role. Emoji are drawn in the images.
 
 ## Values to pass
 
@@ -20,7 +20,7 @@ What each value means:
 2. `cards.json`: the image size, the background color, one style per telop role, and the cards.
    - `size`: `[width, height]`, for example `[1920, 1080]`.
    - `background`: `#00FF00` unless the user asks for another color.
-   - `styles`: for each role, `size` (font size in px), `x` and `y` (where the text sits), `anchor` (`top`, `middle`, or `bottom`: which edge of the text block `y` marks), `align` (`left`, `center`, or `right`: which point of each line `x` marks), `color`, `border` and `border_color` (outline), `line_spacing`, `max_width`, `font` and `weight` (for example `Noto Sans CJK JP` and `Bold`). `shadow` and `shadow_color` are optional.
+   - `styles`: for each role, `size` (font size in px), `x` and `y` (where the text sits), `anchor` (`top`, `middle`, or `bottom`: which edge of the text block `y` marks), `align` (`left`, `center`, or `right`: which point of each line `x` marks), `color`, `border` and `border_color` (outline), `line_spacing`, `max_width`, `font` and `weight` (for example the family Noto Sans CJK JP in Bold). `shadow` and `shadow_color` are optional.
    - `cards`: each with `role`, `text`, `start`, and `end` (seconds), and `speaker` (optional, a name such as `A`) when the video has several speakers. Use a line break or `／` (the full-width slash, U+FF0F) between lines.
 3. `--out`: the output folder. Default: `telops_greenback` in the current folder.
 4. `--video NAME`: also make one green-screen video (30 fps, H.264) in the output folder. Cards appear at their start time and disappear at their end time; the rest is plain green.
@@ -30,7 +30,7 @@ What each value means:
 8. `--layers`: also write one image layer per telop role in `layers/<role>/`: that role's images (same file names as in the combined set) and its own `cards.csv`; with `--video`, its own green-screen video `<video name>_<role>.mp4`; with `--srt`, an SRT file of that role alone. The combined set in the output folder stays as it is. Because each role has its own layer, roles that overlap in time can be shown together in the editing app.
 9. `--split-by MODE`: how SRT files, ASS layers, and `--layers` folders are grouped. `auto` (default): one SRT file, with groups split off only where they overlap in time; groups are roles, except that a role whose cards overlap each other with different speakers is separated by speaker (for example `talk_A`). `role`: every role gets its own SRT file, `<srt name>_<role>.srt`. `speaker`: every speaker gets their own SRT file, `<srt name>_<speaker>.srt`; cards with no speaker are grouped by role. `style`: every telop look (font, weight, and text color from `styles`) gets its own SRT file; roles that look the same share one, named after them joined with `-` (for example `<srt name>_opening-talk.srt`). In the ASS file each group gets its own layer number, the style stays the role's, and the Name field holds the speaker (or the role).
 
-It writes `card_001.png`, `card_002.png`, …, and `cards.csv` (number, role, speaker, start, end, text, file name), plus the subtitle files when asked. It warns when a line may be wider than `max_width` or a card runs past the edge of the image.
+It writes numbered telop images (card 1, card 2, and so on, in the order of the cards) and `cards.csv` (number, role, speaker, start, end, text, file name), plus the subtitle files when asked. It warns when a line may be wider than `max_width` or a card runs past the edge of the image.
 
 Things it does not do:
 

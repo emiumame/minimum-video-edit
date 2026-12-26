@@ -1,7 +1,7 @@
 {
   "name": "minimum-video-edit",
   "displayName": "Minimum Video Edit",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Learns the format of your past videos and makes green-screen telops (on-screen text) for your next one, with emoji, plus SRT and ASS subtitles that can be split by telop type, speaker, or look. Works with scripts in any language.",
   "author": {
     "name": "asaame art design"
