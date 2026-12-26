@@ -2,7 +2,7 @@
 
 Finds the scene changes in one video and saves a small picture of each. This file holds the complete Python source, in one code block. The plugin has no script files: when the skill needs this program, Claude saves the code below to a file in its own working folder and runs that saved copy.
 
-1. Save everything inside the code block, unchanged, as `find_scenes.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 223 lines.
+1. Save everything inside the code block, unchanged, as `find_scenes.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 226 lines.
 2. Run the saved copy with Python 3 and the values described in `references/find-scenes-guide.md`.
 3. Save it once per chat and use the same copy again after that.
 
@@ -39,6 +39,7 @@ import tempfile
 
 SHEET_COLUMNS = 5
 SHEET_ROWS = 4
+IMAGE_FORMAT = "jpg"  # the format of every picture this program writes
 
 
 def fail(message):
@@ -132,12 +133,13 @@ def save_sheets(pictures, out_dir):
     for start in range(0, len(pictures), per_sheet):
         group = pictures[start:start + per_sheet]
         rows = (len(group) + SHEET_COLUMNS - 1) // SHEET_COLUMNS
-        sheet = os.path.join(out_dir, "sheet_%02d.jpg" % (len(sheets) + 1))
+        sheet = os.path.join(out_dir, "sheet_%02d.%s" % (len(sheets) + 1, IMAGE_FORMAT))
         with tempfile.TemporaryDirectory() as tmp:
             for i, picture in enumerate(group):
-                shutil.copy(picture, os.path.join(tmp, "%03d.jpg" % i))
+                shutil.copy(picture, os.path.join(tmp, "%03d.%s" % (i, IMAGE_FORMAT)))
             code, _, _ = run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                              "-framerate", "1", "-i", os.path.join(tmp, "%03d.jpg"),
+                              "-framerate", "1", "-i",
+                              os.path.join(tmp, "%03d." + IMAGE_FORMAT),
                               "-vf", "tile=%dx%d:padding=4:color=white"
                               % (SHEET_COLUMNS, rows),
                               "-frames:v", "1", "-q:v", "4", sheet])
@@ -195,7 +197,8 @@ def main():
     rows = []
     pictures = []
     for number, (time, kind, score) in enumerate(moments, start=1):
-        name = "%03d_%s_%s.jpg" % (number, hms(time).replace(":", "-"), kind)
+        name = "%03d_%s_%s.%s" % (number, hms(time).replace(":", "-"), kind,
+                                    IMAGE_FORMAT)
         path = os.path.join(pictures_dir, name)
         # A picture a moment after the change shows the new scene, not a blend.
         shot = min(time + 0.2, max(0.0, duration - 0.1)) if kind == "cut" else time

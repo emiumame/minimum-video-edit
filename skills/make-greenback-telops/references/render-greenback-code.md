@@ -2,14 +2,14 @@
 
 Draws the telop cards as green-screen images, and writes the video and subtitle files. This file holds the complete Python source, in one code block. The plugin has no script files: when the skill needs this program, Claude saves the code below to a file in its own working folder and runs that saved copy.
 
-1. Save everything inside the code block, unchanged, as `render_greenback.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 967 lines.
+1. Save everything inside the code block, unchanged, as `render_greenback.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 968 lines.
 2. Run the saved copy with Python 3 and the values described in `references/render-greenback-guide.md`.
 3. Save it once per chat and use the same copy again after that.
 
 The code uses only the Python standard library and ffmpeg. It downloads nothing and sends nothing anywhere.
 
 ```python
-"""Export telop cards as green-screen images (one PNG per card) and/or an SRT file.
+"""Export telop cards as green-screen images (one image per card) and/or an SRT file.
 
 Part of the Minimum Video Edit plugin (skill: make-greenback-telops).
 
@@ -19,7 +19,7 @@ other options are --out, --video, --srt, --ass, --layers, --split-by and
 --srt-only; each is explained in the help text of the parser below.
 
 For each card it draws the text with ffmpeg on a plain green background and
-saves card_001.png, card_002.png, ... plus cards.csv (number, role, times,
+saves one numbered image per card, plus cards.csv (number, role, times,
 text, file). With --video it also joins the cards into one green-screen video
 that follows each card's start and end time.
 
@@ -97,6 +97,7 @@ EXAMPLE = {
 
 ANCHORS = ("top", "middle", "bottom")
 ALIGNS = ("left", "center", "right")
+IMAGE_FORMAT = "png"  # the format of every image this program writes
 
 def fail(message):
     print("ERROR: " + message, file=sys.stderr)
@@ -131,7 +132,7 @@ class Font:
 
     It reads the character map, the advance widths, and, in a color emoji font,
     the PNG picture of each emoji (CBDT/CBLC tables). It never changes the file.
-    For a .ttc collection it reads face 0, the face ffmpeg uses.
+    For a font collection it reads face 0, the face ffmpeg uses.
     """
 
     def __init__(self, path):
@@ -282,7 +283,7 @@ class Font:
 def find_font(family, weight, need_japanese):
     """Return a font file for the family and weight, using fontconfig.
 
-    Notes: for Noto Sans CJK .ttc files, face 0 is the Japanese one, which is
+    Notes: for the Noto Sans CJK font collections, face 0 is the Japanese one, which is
     the face ffmpeg uses.
     """
     if not shutil.which("fc-match"):
@@ -410,7 +411,7 @@ class Card:
         return path
 
     def picture_file(self, png):
-        path = os.path.join(self.tmp, "c%03d_%d.png" % (self.number, self.files))
+        path = os.path.join(self.tmp, "c%03d_%d.%s" % (self.number, self.files, IMAGE_FORMAT))
         self.files += 1
         with open(path, "wb") as f:
             f.write(png)
@@ -805,7 +806,7 @@ def write_subtitles(data, out_dir, srt_name, ass_name, layers, mode):
 
 def make_video(rows, out_dir, video_path, width, height, background, fps=30):
     """Join the card images into one green-screen video, following the times."""
-    blank = os.path.join(out_dir, "blank.png")
+    blank = os.path.join(out_dir, "blank." + IMAGE_FORMAT)
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
          "-i", "color=c=%s:s=%dx%d" % (background, width, height),
          "-frames:v", "1", blank])
@@ -924,7 +925,7 @@ def main():
                 if w > limit:
                     print("  warning: card %d line '%s' may be wider than %d px"
                           % (number, line, limit))
-            name = "card_%03d.png" % number
+            name = "card_%03d.%s" % (number, IMAGE_FORMAT)
             code, _, err = render_card(card, background, width, height,
                                        os.path.join(out_dir, name))
             if code != 0:

@@ -35,4 +35,4 @@ It works with scripts in any language. Claude splits the text where a reader of 
 
 Licensed under the Apache License, Version 2.0. See `LICENSE` and `NOTICE`.
 
-The names "Minimum Video Edit" and "asaame art design", and the plugin's icon, are not covered by this license and may not be used to name or promote other works without permission.
+The names "Minimum Video Edit" and "asaame art design" are not covered by this license and may not be used to name or promote other works without permission.
