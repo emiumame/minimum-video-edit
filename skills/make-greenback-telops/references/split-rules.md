@@ -51,7 +51,7 @@ Count by width. A full-width character (Japanese, Chinese, Korean, full-width pu
 1. Reading text (a quote, a lesson, a passage from a book or worksheet): keep the punctuation exactly as written. Fix clear typos and mention each fix when you show the list.
 2. Talk and captions of speech: keep the script's punctuation, including at the end of a card. The exception is Japanese and Chinese: keep commas inside a line, but at the end of a line or card do what the past videos do; if the template does not say, drop the comma or full stop there, as most captions in these languages do. Always keep question and exclamation marks, and add a question mark to a real question that has none.
 3. Captions made from a speech transcript: remove fillers (in English: um, uh, you know; in Japanese: ee, ano, maa, etto) and fix words the speech recognition got wrong. List the fixes you are not sure of for the user.
-4. A title card is written in the brackets the past videos use. If there are none, use square brackets, or lenticular brackets (U+3010 and U+3011) for Japanese.
+4. A title card is written in the brackets the past videos use. If there are none, use square brackets, or the lenticular brackets 【 and 】 for Japanese.
 
 ## 7. Display time
 

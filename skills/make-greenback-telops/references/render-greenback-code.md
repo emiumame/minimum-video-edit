@@ -2,7 +2,7 @@
 
 Draws the telop cards as green-screen images, and writes the video and subtitle files. This file holds the complete Python source, in one code block. The plugin has no script files: when the skill needs this program, Claude saves the code below to a file in its own working folder and runs that saved copy.
 
-1. Save everything inside the code block, unchanged, as `render_greenback.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 968 lines.
+1. Save everything inside the code block, unchanged, as `render_greenback.py` in the working folder. Copy the block out of this file with a file operation instead of typing it again, so nothing changes on the way. The saved file has 877 lines.
 2. Run the saved copy with Python 3 and the values described in `references/render-greenback-guide.md`.
 3. Save it once per chat and use the same copy again after that.
 
@@ -43,14 +43,12 @@ ffmpeg nor a font. With --layers it also writes one image layer per role in
 layers/<role>/ (that role's images, its own video with --video, and its own
 SRT file with --srt).
 
-Emoji are drawn in the images when a color emoji font (Noto Color Emoji) is
-installed: the emoji's own color picture is taken from the font and placed in
-the line. An emoji that cannot be drawn that way is left out of the image
-(not swapped for a look-alike, which could not be fixed later in the editing
-app). The SRT and ASS files keep every emoji as text.
+Emoji are not drawn in the images. An empty box, about the size of a letter,
+is drawn in the place of each emoji, so the creator can see where it goes and
+add it in the editing app. The SRT and ASS files keep every emoji as text.
 
 It uses only the Python standard library and ffmpeg (with its drawtext and
-overlay filters). It reads only the JSON file it is given and the installed
+drawbox filters). It reads only the JSON file it is given and the installed
 fonts, writes only into the output folder, downloads nothing, and sends
 nothing anywhere. If the cards contain Japanese and no Japanese font is
 installed, it stops and says so.
@@ -111,7 +109,7 @@ def run(cmd):
 
 def has_japanese(text):
     return any(unicodedata.name(ch, "").startswith(("CJK", "HIRAGANA", "KATAKANA"))
-               or "\u3000" <= ch <= "\u30ff" or "\uff00" <= ch <= "\uffef"
+               or 0x3000 <= ord(ch) <= 0x30FF or 0xFF00 <= ord(ch) <= 0xFFEF
                for ch in text)
 
 
@@ -121,17 +119,46 @@ def is_emoji_base(ch):
             or 0x2B00 <= code <= 0x2BFF or code in (0x203C, 0x2049, 0x2934, 0x2935))
 
 
-def is_emoji_part(ch):
-    """A mark that belongs to the emoji before it (variation, skin tone, joiner)."""
-    code = ord(ch)
-    return code in (0xFE0E, 0xFE0F, 0x200D, 0x20E3) or 0x1F3FB <= code <= 0x1F3FF
+def emoji_end(line, i, text_font):
+    """Return the position just after the emoji that starts at i, or i if none.
+
+    Marks that belong to an emoji are found by their Unicode category, so an
+    emoji written with several characters counts as one. A symbol such as ★ or ♪
+    that the text font can draw, written without such a mark, stays text.
+    """
+    kind = unicodedata.category
+    j = i + 1
+    while j < len(line) and kind(line[j]) in ("Mn", "Me"):
+        j += 1
+    marked = j > i + 1
+    symbol = is_emoji_base(line[i]) or (marked and kind(line[i]) in ("So", "Sm"))
+    if not symbol and not (marked and kind(line[j - 1]) == "Me"):
+        return i
+    if (not marked and ord(line[i]) < 0x1F000
+            and text_font is not None and text_font.has(line[i])):
+        return i
+    while j < len(line):
+        if kind(line[j]) in ("Mn", "Me", "Cf"):
+            j += 1
+        elif is_emoji_base(line[j]) and (kind(line[j]) == "Sk" or kind(line[j - 1]) == "Cf"):
+            j += 1
+        elif j == i + 1 and is_flag_letter(line[i]) and is_flag_letter(line[j]):
+            j += 1
+        else:
+            break
+    return j
+
+
+def is_flag_letter(ch):
+    """True for the letters that make a country flag in pairs."""
+    return 0x1F1E6 <= ord(ch) <= 0x1F1FF
 
 
 class Font:
     """Reads what the script needs from a TrueType/OpenType font file.
 
-    It reads the character map, the advance widths, and, in a color emoji font,
-    the PNG picture of each emoji (CBDT/CBLC tables). It never changes the file.
+    It reads the character map, the advance widths, and the height of the font
+    above the baseline. It never changes the file.
     For a font collection it reads face 0, the face ffmpeg uses.
     """
 
@@ -150,7 +177,8 @@ class Font:
         self.cmap = self._read_cmap()
         self.units = self._u16(self.tables["head"][0] + 18) if "head" in self.tables else 1000
         self.advances = self._read_advances()
-        self.bitmaps = self._read_bitmap_index() if "CBLC" in self.tables else {}
+        self.ascent = (self._u16(self.tables["hhea"][0] + 4) / float(self.units)
+                       if "hhea" in self.tables else 1.0)
 
     def _u16(self, at):
         return struct.unpack(">H", self.data[at:at + 2])[0]
@@ -227,58 +255,6 @@ class Font:
                 total += self.units
         return total * size / float(self.units)
 
-    def _read_bitmap_index(self):
-        """Map glyph number to (image format, offset in CBDT) for the largest size."""
-        start = self.tables["CBLC"][0]
-        best, best_ppem = None, -1
-        for i in range(self._u32(start + 4)):
-            record = start + 8 + 48 * i
-            if self.data[record + 45] > best_ppem:
-                best, best_ppem = record, self.data[record + 45]
-        if best is None:
-            return {}
-        array = start + self._u32(best)
-        found = {}
-        for i in range(self._u32(best + 8)):
-            first, last, extra = struct.unpack(">HHI", self.data[array + 8 * i:array + 8 * i + 8])
-            sub = array + extra
-            index_format, image_format, image_offset = struct.unpack(
-                ">HHI", self.data[sub:sub + 8])
-            if index_format == 1:
-                for g in range(first, last + 1):
-                    found[g] = (image_format, image_offset + self._u32(sub + 8 + 4 * (g - first)))
-            elif index_format == 3:
-                for g in range(first, last + 1):
-                    found[g] = (image_format, image_offset + self._u16(sub + 8 + 2 * (g - first)))
-            elif index_format == 2:
-                size = self._u32(sub + 8)
-                for g in range(first, last + 1):
-                    found[g] = (image_format, image_offset + size * (g - first))
-            elif index_format == 4:
-                for n in range(self._u32(sub + 8)):
-                    g, offset = struct.unpack(">HH", self.data[sub + 12 + 4 * n:sub + 16 + 4 * n])
-                    found[g] = (image_format, image_offset + offset)
-            elif index_format == 5:
-                size = self._u32(sub + 8)
-                count = self._u32(sub + 20)
-                for n in range(count):
-                    found[self._u16(sub + 24 + 2 * n)] = (image_format, image_offset + size * n)
-        return found
-
-    def emoji_png(self, ch):
-        """Return the PNG bytes of an emoji picture, or None if there is none."""
-        glyph = self.cmap.get(ord(ch))
-        if glyph is None or glyph not in self.bitmaps:
-            return None
-        image_format, offset = self.bitmaps[glyph]
-        at = self.tables["CBDT"][0] + offset
-        skip = {17: 5, 18: 8, 19: 0}.get(image_format)
-        if skip is None:
-            return None
-        length = self._u32(at + skip)
-        png = self.data[at + skip + 4:at + skip + 4 + length]
-        return png if png[:8] == b"\x89PNG\r\n\x1a\n" else None
-
 
 def find_font(family, weight, need_japanese):
     """Return a font file for the family and weight, using fontconfig.
@@ -301,23 +277,6 @@ def find_font(family, weight, need_japanese):
             fail("the cards contain Japanese, but no Japanese font is installed "
                  "in this environment. Telops cannot be drawn.")
     return path
-
-
-def find_color_emoji_font():
-    """Return a Font for an installed color emoji font with pictures, or None."""
-    if not shutil.which("fc-list"):
-        return None
-    _, out, _ = run(["fc-list", ":color=true", "file"])
-    paths = [line.split(":")[0].strip() for line in out.splitlines() if line.strip()]
-    paths.sort(key=lambda p: "emoji" not in p.lower())
-    for path in paths:
-        try:
-            font = Font(path)
-        except (OSError, KeyError, struct.error, IndexError):
-            continue
-        if font.bitmaps:
-            return font
-    return None
 
 
 def load_font(path):
@@ -348,59 +307,29 @@ def escape_path(path):
 
 
 def split_segments(line, text_font):
-    """Split a line into ("text", str) and ("emoji", base character) parts.
-
-    A symbol such as ★ or ♪ that the text font can draw, written without the
-    emoji mark (U+FE0F), stays in the text.
-    """
+    """Split a line into ("text", str) and ("emoji", str) parts."""
     parts = []
     i = 0
     while i < len(line):
-        ch = line[i]
-        nxt = line[i + 1] if i + 1 < len(line) else ""
-        if (is_emoji_base(ch) and ord(ch) < 0x1F000 and nxt != "\uFE0F"
-                and text_font is not None and text_font.has(ch)):
-            parts.append(("text", ch))
-            i += 1
+        end = emoji_end(line, i, text_font)
+        if end > i:
+            parts.append(("emoji", line[i:end]))
+            i = end
             continue
-        if is_emoji_base(ch):
-            j = i + 1
-            while j < len(line):
-                if is_emoji_part(line[j]):
-                    j += 1
-                elif line[j - 1] == "\u200D" and is_emoji_base(line[j]):
-                    j += 1
-                elif (j == i + 1 and 0x1F1E6 <= ord(ch) <= 0x1F1FF
-                      and 0x1F1E6 <= ord(line[j]) <= 0x1F1FF):
-                    j += 1
-                else:
-                    break
-            if 0x1F1E6 <= ord(ch) <= 0x1F1FF:
-                ch = "\U0001F38C"  # a country flag: drawn as crossed flags
-            parts.append(("emoji", ch))
-            i = j
-            continue
-        if is_emoji_part(ch):
-            i += 1
-            continue
-        parts.append(("text", ch))
-        i += 1
-    merged = []
-    for kind, value in parts:
-        if kind == "text" and merged and merged[-1][0] == "text":
-            merged[-1] = ("text", merged[-1][1] + value)
+        if parts and parts[-1][0] == "text":
+            parts[-1] = ("text", parts[-1][1] + line[i])
         else:
-            merged.append((kind, value))
-    return merged
+            parts.append(("text", line[i]))
+        i += 1
+    return parts
 
 
 class Card:
-    """Collects the ffmpeg filters and emoji pictures for one card image."""
+    """Collects the ffmpeg filters for one card image."""
 
     def __init__(self, tmp, number):
         self.tmp, self.number = tmp, number
-        self.text_filters = []
-        self.pictures = []  # (png path, size, x, y)
+        self.filters = []
         self.files = 0
 
     def text_file(self, text):
@@ -408,13 +337,6 @@ class Card:
         self.files += 1
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-        return path
-
-    def picture_file(self, png):
-        path = os.path.join(self.tmp, "c%03d_%d.%s" % (self.number, self.files, IMAGE_FORMAT))
-        self.files += 1
-        with open(path, "wb") as f:
-            f.write(png)
         return path
 
 
@@ -436,15 +358,26 @@ def drawtext(card, text, style, font_file, x_expr, y):
         options += ["shadowx=%d" % int(style["shadow"]),
                     "shadowy=%d" % int(style["shadow"]),
                     "shadowcolor=%s@0.6" % color(style.get("shadow_color", "#000000"))]
-    card.text_filters.append("drawtext=" + ":".join(options))
+    card.filters.append("drawtext=" + ":".join(options))
 
 
-def draw_card(card, lines, style, font_file, text_font, emoji_font, height, notes):
-    """Lay out the lines of one card, with emoji drawn in place.
+def drawbox(card, style, x, y, side):
+    """Draw an empty box with the look of the text: its color and its outline."""
+    border = int(style.get("border", 0))
+    line = max(2, int(round(side * 0.09)))
+    boxes = []
+    if border:
+        boxes.append((border, line + 2 * border, style.get("border_color", "#000000")))
+    boxes.append((0, line, style.get("color", "#FFFFFF")))
+    for grow, thickness, value in boxes:
+        card.filters.append("drawbox=x=%d:y=%d:w=%d:h=%d:t=%d:color=%s" % (
+            x - grow, y - grow, side + 2 * grow, side + 2 * grow, thickness, color(value)))
 
-    An emoji whose own color picture can be drawn is placed in the line. Any
-    other emoji is left out of the image, because a stand-in could not be fixed
-    later in the editing app; the subtitle files keep it as text.
+
+def draw_card(card, lines, style, font_file, text_font, height):
+    """Lay out the lines of one card, with an empty box in place of each emoji.
+
+    Returns the width of each line and the number of boxes.
     """
     size = int(style["size"])
     step = size * float(style.get("line_spacing", 1.3))
@@ -455,45 +388,36 @@ def draw_card(card, lines, style, font_file, text_font, emoji_font, height, note
     x = float(style["x"])
     align = style.get("align", "center")
     widths = []
+    boxes = 0
     for i, line in enumerate(lines):
         y = top + i * step
         segments = split_segments(line, text_font)
-        pics = {}
-        if emoji_font is not None and text_font is not None:
-            for kind, value in segments:
-                if kind == "emoji" and value not in pics:
-                    pics[value] = emoji_font.emoji_png(value)
-        kept = []
-        for kind, value in segments:
-            if kind == "emoji" and not pics.get(value):
-                notes.add("left out %s (its picture cannot be drawn here)" % value)
-                continue
-            if kind == "text" and kept and kept[-1][0] == "text":
-                kept[-1] = ("text", kept[-1][1] + value)
-            else:
-                kept.append((kind, value))
-        if any(kind == "emoji" for kind, _ in kept):
-            # Color emoji: place each text part and each picture by measured width.
-            emoji_size = int(round(size * 1.05))
-            gap = size * 0.08
+        if any(kind == "emoji" for kind, _ in segments):
+            # Place each text part and each box by measured width.
+            side = int(round(size * 0.86))
+            room = int(round(size * 1.05)) + 2 * size * 0.08
             parts = []
-            for kind, value in kept:
-                w = text_font.width(value, size) if kind == "text" else emoji_size + 2 * gap
+            for kind, value in segments:
+                if kind == "emoji":
+                    w = room
+                else:
+                    w = text_font.width(value, size) if text_font else text_width(value, size)
                 parts.append((kind, value, w))
             total = sum(w for _, _, w in parts)
             left = {"left": x, "center": x - total / 2, "right": x - total}[align]
+            # The middle of a full-width letter is about 0.38 em above the baseline.
+            middle = y + ((text_font.ascent if text_font else 1.0) - 0.38) * size
             for kind, value, w in parts:
-                if kind == "text":
-                    if value.strip():
-                        drawtext(card, value, style, font_file, "%g" % left, y)
-                else:
-                    path = card.picture_file(pics[value])
-                    card.pictures.append((path, emoji_size, left + gap,
-                                          y + (size - emoji_size) / 2.0 + size * 0.06))
+                if kind == "emoji":
+                    drawbox(card, style, int(round(left + (w - side) / 2.0)),
+                            int(round(middle - side / 2.0)), side)
+                    boxes += 1
+                elif value.strip():
+                    drawtext(card, value, style, font_file, "%g" % left, y)
                 left += w
             widths.append(total)
             continue
-        text = re.sub(r"  +", " ", "".join(value for _, value in kept)).strip()
+        text = re.sub(r"  +", " ", "".join(value for _, value in segments)).strip()
         if not text:
             widths.append(0)
             continue
@@ -503,24 +427,15 @@ def draw_card(card, lines, style, font_file, text_font, emoji_font, height, note
         widths.append(text_font.width(text, size) if text_font else text_width(text, size))
     if top < 0 or top + block > height:
         print("  warning: card %d goes past the top or bottom of the image" % card.number)
-    return widths
+    return widths, boxes
 
 
 def render_card(card, background, width, height, out_path):
-    """Run ffmpeg once to draw the card's text and place its emoji pictures."""
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
-           "-i", "color=c=%s:s=%dx%d" % (background, width, height)]
-    for path, _, _, _ in card.pictures:
-        cmd += ["-i", path]
-    chain = ",".join(card.text_filters) or "null"
-    graph = ["[0:v]%s[t0]" % chain]
-    for n, (_, size, px, py) in enumerate(card.pictures, start=1):
-        graph.append("[%d:v]format=rgba,scale=%d:%d:flags=lanczos[e%d]" % (n, size, size, n))
-        graph.append("[t%d][e%d]overlay=x=%d:y=%d:format=auto[t%d]"
-                     % (n - 1, n, int(round(px)), int(round(py)), n))
-    cmd += ["-filter_complex", ";".join(graph), "-map", "[t%d]" % len(card.pictures),
-            "-frames:v", "1", "-pix_fmt", "rgb24", out_path]
-    return run(cmd)
+    """Run ffmpeg once to draw the text and the boxes of one card."""
+    return run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                "-i", "color=c=%s:s=%dx%d" % (background, width, height),
+                "-vf", ",".join(card.filters) or "null",
+                "-frames:v", "1", "-pix_fmt", "rgb24", out_path])
 
 
 def load_cards(path):
@@ -893,16 +808,9 @@ def main():
     out_dir = os.path.abspath(args.out or os.path.join(os.getcwd(), "telops_greenback"))
     os.makedirs(out_dir, exist_ok=True)
 
-    emoji_font = None
-    if any(is_emoji_base(ch) for card in data["cards"] for ch in str(card["text"])):
-        emoji_font = find_color_emoji_font()
-        print("  emoji: " + ("drawn in color from the installed emoji font; any emoji "
-                             "it has no picture for is left out of the images."
-                             if emoji_font else
-                             "no color emoji font is installed, so emoji are left out "
-                             "of the images (the subtitle files keep them)."))
     fonts = {}
     rows = []
+    boxed = []
     with tempfile.TemporaryDirectory() as tmp:
         for number, card_data in enumerate(data["cards"], start=1):
             style = data["styles"][card_data["role"]]
@@ -915,11 +823,9 @@ def main():
                 fonts[key] = (path, load_font(path))
             font_file, text_font = fonts[key]
             card = Card(tmp, number)
-            notes = set()
-            widths = draw_card(card, lines, style, font_file, text_font, emoji_font,
-                               height, notes)
-            for note in sorted(notes):
-                print("  note: card %d %s." % (number, note))
+            widths, boxes = draw_card(card, lines, style, font_file, text_font, height)
+            if boxes:
+                boxed.append(number)
             limit = float(style.get("max_width", width * 0.92))
             for line, w in zip(lines, widths):
                 if w > limit:
@@ -936,6 +842,9 @@ def main():
                          "text": "／".join(lines), "file": name,
                          "path": os.path.join(out_dir, name)})
 
+    if boxed:
+        print("  emoji: shown as empty boxes in the images of card %s; the subtitle files "
+              "keep them as text." % ", ".join(str(n) for n in boxed))
     fields = ["no", "role", "speaker", "start", "end", "text", "file"]
     with open(os.path.join(out_dir, "cards.csv"), "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")

@@ -4,7 +4,7 @@ The program is in `references/render-greenback-code.md`. Save its code block as 
 
 ## What it does
 
-Draws each telop card on a plain green background and saves one image per card. It can also join the cards into one green-screen video that follows the display times, and write subtitle files from the same cards (SRT, split by role only where telops overlap in time, and one ASS file with a style and layer per role). With `--layers` it also writes one image layer per role. Emoji are drawn in the images.
+Draws each telop card on a plain green background and saves one image per card. It can also join the cards into one green-screen video that follows the display times, and write subtitle files from the same cards (SRT, split by role only where telops overlap in time, and one ASS file with a style and layer per role). With `--layers` it also writes one image layer per role. In the images, an empty box stands in the place of each emoji.
 
 ## Values to pass
 
@@ -21,7 +21,7 @@ What each value means:
    - `size`: `[width, height]`, for example `[1920, 1080]`.
    - `background`: `#00FF00` unless the user asks for another color.
    - `styles`: for each role, `size` (font size in px), `x` and `y` (where the text sits), `anchor` (`top`, `middle`, or `bottom`: which edge of the text block `y` marks), `align` (`left`, `center`, or `right`: which point of each line `x` marks), `color`, `border` and `border_color` (outline), `line_spacing`, `max_width`, `font` and `weight` (for example the family Noto Sans CJK JP in Bold). `shadow` and `shadow_color` are optional.
-   - `cards`: each with `role`, `text`, `start`, and `end` (seconds), and `speaker` (optional, a name such as `A`) when the video has several speakers. Use a line break or `／` (the full-width slash, U+FF0F) between lines.
+   - `cards`: each with `role`, `text`, `start`, and `end` (seconds), and `speaker` (optional, a name such as `A`) when the video has several speakers. Use a line break or `／` (the full-width slash) between lines.
 3. `--out`: the output folder. Default: `telops_greenback` in the current folder.
 4. `--video NAME`: also make one green-screen video (30 fps, H.264) in the output folder. Cards appear at their start time and disappear at their end time; the rest is plain green.
 5. `--srt NAME`: also write SRT subtitles (UTF-8) in the output folder. When no telops overlap in time, it writes one file, `<srt name>.srt`. When telops of different roles overlap, it splits roles off into their own files, `<srt name>_<role>.srt`, and keeps the rest in `<srt name>.srt`, so no file has overlapping subtitles. Roles are taken in order of how many cards they have, most first; a role stays in the main file unless it overlaps a role already there. It prints which roles were split and which roles they overlap. Subtitles are numbered in order of start time, and `／` or a line break becomes a line break. Every card needs `start` and `end`. Emoji are kept, because SRT is plain text. Cards of the same role that overlap each other stay in one file, with a note.
@@ -35,8 +35,8 @@ It writes numbered telop images (card 1, card 2, and so on, in the order of the 
 Things it does not do:
 
 1. It stops if the cards contain Japanese or Chinese characters and no Japanese font is installed. For other languages it does not check the font, so name a font in `styles` that covers the language and look at the images.
-2. Emoji: when a color emoji font with pictures (such as Noto Color Emoji) is installed, each emoji's color picture is read from the font and placed in the line. An emoji that has no picture there, or every emoji when no color emoji font is installed, is left out of the images with a note, rather than swapped for a look-alike that could not be fixed later in the editing app. Emoji made of several joined emoji, such as a family, are drawn as their first emoji, and a country flag as crossed flags. Symbols such as ★ and ♪ that the text font has stay as text. The SRT and ASS files keep every emoji as written.
-3. It draws text only: no boxes, paper backgrounds, or animation.
+2. Emoji: it does not draw them. An empty box, about the size of a letter and in the color and outline of the text, is drawn in the place of each emoji, so the user can see where to add it in the editing app. An emoji made of several joined emoji, such as a family, and a country flag each become one box. A card with only emoji keeps its place and its times. The program prints which cards have boxes. Symbols such as ★ and ♪ that the text font has stay as text. The SRT and ASS files keep every emoji as written.
+3. It draws only the text and the boxes that stand for emoji: no panels behind the text, paper backgrounds, or animation.
 
 Sixteen 1920×1080 images took about 2 seconds; a 5-minute green-screen video took about 50 seconds more.
 
